@@ -240,53 +240,67 @@ const handleAiProxyReq = (proxyReq, req) => {
     proxyReq.setHeader('x-internal-key', process.env.AI_INTERNAL_KEY || '');
 };
 
-app.use('/api/v1/ai', authMiddleware, aiAllowlistMiddleware, createProxyMiddleware({
-    target: process.env.AI_SERVICE_URL,
-    changeOrigin: true,
-    // Starting a question and checking on it are both quick calls now. The long wait is the
-    // AI service waking up from sleep on Render (up to about a minute), so allow for that.
-    proxyTimeout: 90000,
-    timeout: 90000,
-    on: {
-        proxyReq: handleAiProxyReq,
-        error: (err, req, res) => {
-            console.log('AI service proxy error:', err.message);
-            if (res.headersSent) {
-                return;
-            }
-            // The frontend reads fallback: true and hides the AI panel gracefully.
-            res.status(503).json({ message: 'AI service unavailable', fallback: true });
+if (process.env.AI_SERVICE_URL) {
+    app.use('/api/v1/ai', authMiddleware, aiAllowlistMiddleware, createProxyMiddleware({
+        target: process.env.AI_SERVICE_URL,
+        changeOrigin: true,
+        // Starting a question and checking on it are both quick calls now. The long wait is the
+        // AI service waking up from sleep on Render (up to about a minute), so allow for that.
+        proxyTimeout: 90000,
+        timeout: 90000,
+        on: {
+            proxyReq: handleAiProxyReq,
+            error: (err, req, res) => {
+                console.log('AI service proxy error:', err.message);
+                wakeDownstreamServices(true);
+                if (res.headersSent) {
+                    return;
+                }
+                // The frontend reads fallback: true and hides the AI panel gracefully.
+                res.status(503).json({ message: 'AI service unavailable', fallback: true });
+            },
         },
-    },
-}));
+    }));
+} else {
+    console.warn('AI_SERVICE_URL is not set. /api/v1/ai will return 503 fallback.');
+    app.use('/api/v1/ai', authMiddleware, aiAllowlistMiddleware, (req, res) => {
+        res.status(503).json({ message: 'AI service unavailable', fallback: true });
+    });
+}
 
 // ─── HEALTH AND WARM-UP ───────────────────────────────────────────────────────
 
-// /health is cheap and wakes nothing. It does not expose any service addresses.
+const getHostname = (value) => {
+    try {
+        return value ? new URL(value).hostname : null;
+    } catch (_) {
+        return null;
+    }
+};
+
+// /health wakes downstream services (throttled) and exposes only hostnames, never secrets.
 app.get('/health', (req, res) => {
-    wakeDownstreamServices();
-    let analyticsHost = null;
-    let githubHost = null;
-    let authHost = null;
-    try { analyticsHost = process.env.ANALYTICS_SERVICE_URL ? new URL(process.env.ANALYTICS_SERVICE_URL).hostname : null; } catch (_) {}
-    try { githubHost = process.env.GITHUB_SERVICE_URL ? new URL(process.env.GITHUB_SERVICE_URL).hostname : null; } catch (_) {}
-    try { authHost = process.env.AUTH_SERVICE_URL ? new URL(process.env.AUTH_SERVICE_URL).hostname : null; } catch (_) {}
+    wakeDownstreamServices(false);
     res.status(200).json({
         status: 'ok',
         timestamp: new Date().toISOString(),
-        analyticsHost,
-        githubHost,
-        authHost,
+        analyticsHost: getHostname(process.env.ANALYTICS_SERVICE_URL),
+        githubHost: getHostname(process.env.GITHUB_SERVICE_URL),
+        authHost: getHostname(process.env.AUTH_SERVICE_URL),
+        dashboardHost: getHostname(process.env.DASHBOARD_SERVICE_URL),
+        aiHost: getHostname(process.env.AI_SERVICE_URL),
     });
 });
 
 // How long to wait before waking the other services again, however many requests arrive.
 const WARM_UP_INTERVAL_MS = 5 * 60 * 1000;
+const FORCE_WARM_UP_INTERVAL_MS = 30 * 1000;
 let lastWarmUpTime = 0;
 
-const wakeDownstreamServices = () => {
+const wakeDownstreamServices = (force = false) => {
     const now = Date.now();
-    if (now - lastWarmUpTime < WARM_UP_INTERVAL_MS) {
+    const minInterval = force ? FORCE_WARM_UP_INTERVAL_MS : WARM_UP_INTERVAL_MS;
+    if (now - lastWarmUpTime < minInterval) {
         return;
     }
     lastWarmUpTime = now;
@@ -315,7 +329,8 @@ const wakeDownstreamServices = () => {
 
 // The website calls this when a visitor opens it. A monitor can call it too (see the notes).
 app.get('/warmup', (req, res) => {
-    wakeDownstreamServices();
+    const force = req.query.force === '1' || req.query.force === 'true';
+    wakeDownstreamServices(force);
     res.status(200).json({ status: 'warming' });
 });
 
