@@ -1,0 +1,183 @@
+services:
+  - type: web
+    name: flowmetrics-api-gateway
+    runtime: node
+    plan: free
+    rootDir: API-GATEWAY
+    buildCommand: npm install
+    startCommand: node src/index.js
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: ACCESS_SECRET
+        sync: false
+      - key: CLIENT_URL
+        sync: false
+      - key: AUTH_SERVICE_URL
+        sync: false
+      - key: GITHUB_SERVICE_URL
+        sync: false
+      - key: ANALYTICS_SERVICE_URL
+        sync: false
+      - key: DASHBOARD_SERVICE_URL
+        sync: false
+      - key: NOTIFICATION_SERVICE_URL
+        sync: false
+      - key: AI_SERVICE_URL
+        sync: false
+      - key: AI_INTERNAL_KEY
+        sync: false
+
+  - type: web
+    name: flowmetrics-auth
+    runtime: node
+    plan: free
+    rootDir: AUTH-SERVICE
+    buildCommand: npm install
+    startCommand: node src/index.js
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DB_HOST
+        sync: false
+      - key: DB_PORT
+        sync: false
+      - key: DB_USER
+        sync: false
+      - key: DB_PASS
+        sync: false
+      - key: DB_NAME
+        value: flowmetrics_auth
+      - key: DB_SSL
+        value: "true"
+      - key: ACCESS_SECRET
+        sync: false
+      - key: REFRESH_SECRET
+        sync: false
+      - key: GITHUB_CLIENT_ID
+        sync: false
+      - key: GITHUB_CLIENT_SECRET
+        sync: false
+      - key: GITHUB_CALLBACK_URL
+        sync: false
+      - key: CLIENT_URL
+        sync: false
+      - key: REDIS_URL
+        sync: false
+      - key: RABBITMQ_URL
+        sync: false
+
+  - type: web
+    name: flowmetrics-github
+    runtime: node
+    plan: free
+    rootDir: GITHUB-SERVICE
+    buildCommand: npm install
+    startCommand: node src/index.js
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DB_HOST
+        sync: false
+      - key: DB_PORT
+        sync: false
+      - key: DB_USER
+        sync: false
+      - key: DB_PASS
+        sync: false
+      - key: DB_NAME
+        value: flowmetrics_github
+      - key: DB_SSL
+        value: "true"
+      - key: GITHUB_CLIENT_ID
+        sync: false
+      - key: GITHUB_CLIENT_SECRET
+        sync: false
+      - key: GITHUB_WEBHOOK_SECRET
+        sync: false
+      - key: GITHUB_TOKEN
+        sync: false
+      - key: AUTH_SERVICE_URL
+        sync: false
+      - key: WEBHOOK_BASE_URL
+        sync: false
+      - key: RABBITMQ_URL
+        sync: false
+      - key: DIGEST_RECIPIENT_EMAIL
+        sync: false
+
+  - type: web
+    name: flowmetrics-analytics
+    runtime: node
+    plan: free
+    rootDir: ANALYTICS-SERVICE
+    buildCommand: npm install
+    startCommand: node src/index.js
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DB_HOST
+        sync: false
+      - key: DB_PORT
+        sync: false
+      - key: DB_USER
+        sync: false
+      - key: DB_PASS
+        sync: false
+      - key: DB_NAME
+        value: flowmetrics_github
+      - key: DB_SSL
+        value: "true"
+      - key: REDIS_URL
+        sync: false
+
+  - type: web
+    name: flowmetrics-dashboard
+    runtime: node
+    plan: free
+    rootDir: DASHBOARD-SERVICE
+    buildCommand: npm install
+    startCommand: node src/index.js
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: REDIS_URL
+        sync: false
+      - key: RABBITMQ_URL
+        sync: false
+      - key: CLIENT_URL
+        sync: false
+
+  - type: web
+    name: flowmetrics-notification
+    runtime: node
+    plan: free
+    rootDir: NOTIFICATION-SERVICE
+    buildCommand: npm install
+    startCommand: node src/index.js
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: RABBITMQ_URL
+        sync: false
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_PORT
+        sync: false
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASS
+        sync: false
+      - key: FROM_NAME
+        value: FlowMetrics
+      - key: ANALYTICS_SERVICE_URL
+        sync: false
+      - key: CLIENT_URL
+        sync: false
+
